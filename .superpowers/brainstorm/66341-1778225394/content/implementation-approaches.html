@@ -1,0 +1,96 @@
+<h2>实现方案对比</h2>
+<p class="subtitle">两种不同的物理架构路线 — 请在浏览器中查看并在终端中做出选择</p>
+
+<div class="section">
+  <h3>核心问题：躯体如何处理重力？</h3>
+  <p style="color:#BDC3C7;">攀岩者的身体是受重力影响的物理体，还是纯逻辑控制的挂件？</p>
+</div>
+
+<div class="cards">
+  <div class="card" data-choice="physics" onclick="toggleSelect(this)">
+    <div class="card-body">
+      <h3>🅰️ 方案A：完全物理驱动 (推荐)</h3>
+      <p>身体(RigidBody2D)通过 DistanceJoint2D 连接到四肢，四肢通过 DistanceJoint2D 连接到支点。重力自然拉拽身体，关节受力真实。</p>
+      <div class="pros-cons">
+        <div class="pros"><h4>优势</h4>
+          <ul>
+            <li>重力效果真实 — 身体会自然下垂</li>
+            <li>关节断开用 Cocos 内置 reactionForce</li>
+            <li>可视化调试简单（物理引擎内置）</li>
+            <li>支撑不足时身体自动掉落</li>
+          </ul>
+        </div>
+        <div class="cons"><h4>注意</h4>
+          <ul>
+            <li>需要调参（质量、阻尼、关节长度）</li>
+            <li>Body 物理可能抖动，需要调优</li>
+            <li>微信小游戏环境下 Box2D WASM 性能需验证</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" data-choice="kinematic" onclick="toggleSelect(this)">
+    <div class="card-body">
+      <h3>🅱️ 方案B：运动学 + 逻辑判定</h3>
+      <p>不使用物理引擎做身体控制。身体位置由锚点几何计算（如取已固定肢体坐标的中点），重力、掉落全由代码逻辑模拟。</p>
+      <div class="pros-cons">
+        <div class="pros"><h4>优势</h4>
+          <ul>
+            <li>完全可预测 — 没有物理抖动</li>
+            <li>性能极优（无物理计算）</li>
+            <li>微信小程序兼容性好</li>
+          </ul>
+        </div>
+        <div class="cons"><h4>注意</h4>
+          <ul>
+            <li>需要手写"身体下垂摆动"逻辑</li>
+            <li>关节效果需要代码模拟</li>
+            <li>扩展性差 — 以后想加真实物理很难迁移</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>📊 关键对比</h3>
+  <table style="width:100%; font-size:13px; border-collapse:collapse;">
+    <tr style="background:#34495E; color:#fff;">
+      <th style="padding:8px; text-align:left;">维度</th>
+      <th style="padding:8px; text-align:center;">A: 物理驱动</th>
+      <th style="padding:8px; text-align:center;">B: 运动学逻辑</th>
+    </tr>
+    <tr style="background:#2C3E50; color:#ECF0F1;">
+      <td style="padding:8px;">身体下垂</td>
+      <td style="padding:8px; text-align:center;">✅ 自然物理下垂</td>
+      <td style="padding:8px; text-align:center;">⚠️ 需代码插值</td>
+    </tr>
+    <tr style="background:#1A252F; color:#ECF0F1;">
+      <td style="padding:8px;">抖动风险</td>
+      <td style="padding:8px; text-align:center;">⚠️ 需调参</td>
+      <td style="padding:8px; text-align:center;">✅ 无抖动</td>
+    </tr>
+    <tr style="background:#2C3E50; color:#ECF0F1;">
+      <td style="padding:8px;">微信兼容</td>
+      <td style="padding:8px; text-align:center;">✅ Box2D WASM 支持好</td>
+      <td style="padding:8px; text-align:center;">✅ 完美</td>
+    </tr>
+    <tr style="background:#1A252F; color:#ECF0F1;">
+      <td style="padding:8px;">开发效率</td>
+      <td style="padding:8px; text-align:center;">✅ 利用引擎内置</td>
+      <td style="padding:8px; text-align:center;">⚠️ 需手写更多代码</td>
+    </tr>
+    <tr style="background:#2C3E50; color:#ECF0F1;">
+      <td style="padding:8px;">扩展性</td>
+      <td style="padding:8px; text-align:center;">✅ 后期加绳索/摆荡自然</td>
+      <td style="padding:8px; text-align:center;">⚠️ 后期改动大</td>
+    </tr>
+  </table>
+</div>
+
+<div class="section">
+  <p style="color:#BDC3C7;">点击卡片 A 或 B 选择方案，然后在终端中告诉我你的想法。</p>
+</div>

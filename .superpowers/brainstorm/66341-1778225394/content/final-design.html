@@ -1,0 +1,187 @@
+<h2>最终设计方案 — 攀岩核心玩法</h2>
+<p class="subtitle">物理驱动 · 单肢体拖拽 · 路线解谜型 — 确认各部分后我们将进入实现</p>
+
+<div class="section">
+  <h3>📁 TypeScript 脚本文件</h3>
+  <table style="width:100%; font-size:12px; border-collapse:collapse;">
+    <tr style="background:#34495E; color:#fff;">
+      <th style="padding:8px; text-align:left;">文件</th>
+      <th style="padding:8px; text-align:left;">挂载节点</th>
+      <th style="padding:8px; text-align:left;">职责</th>
+    </tr>
+    <tr style="background:#2C3E50; color:#ECF0F1;">
+      <td style="padding:8px;"><code>ClimbController.ts</code></td>
+      <td style="padding:8px;">Climber (根节点)</td>
+      <td style="padding:8px;">管理整体状态：已固定的肢体列表、稳定性检测、坠落判定</td>
+    </tr>
+    <tr style="background:#1A252F; color:#ECF0F1;">
+      <td style="padding:8px;"><code>LimbDragHandler.ts</code></td>
+      <td style="padding:8px;">LeftHand / RightHand / LeftFoot / RightFoot</td>
+      <td style="padding:8px;">处理拖拽输入（TOUCH_START → MOVE → END）、计算最近支点、触发吸附/释放</td>
+    </tr>
+    <tr style="background:#2C3E50; color:#ECF0F1;">
+      <td style="padding:8px;"><code>HoldPoint.ts</code></td>
+      <td style="padding:8px;">每个支点节点</td>
+      <td style="padding:8px;">支点属性（是否被占用、是否可破坏）、提供世界坐标</td>
+    </tr>
+    <tr style="background:#1A252F; color:#ECF0F1;">
+      <td style="padding:8px;"><code>BodyPhysics.ts</code></td>
+      <td style="padding:8px;">Torso 节点</td>
+      <td style="padding:8px;">管理躯干 RigidBody2D 参数、四肢关节的创建和销毁</td>
+    </tr>
+  </table>
+</div>
+
+<div class="section">
+  <h3>🏗️ 完整节点层级 & 组件配置</h3>
+  <div class="mockup">
+    <div class="mockup-header">Scene Hierarchy & Components</div>
+    <div class="mockup-body">
+      <div style="font-family:monospace; font-size:11px; line-height:1.9; color:#ECF0F1;">
+        <div>📁 <b>Canvas</b></div>
+        <div style="margin-left:16px;">├── 📁 <b>GameWorld</b> <span style="color:#7FB3D8;">(Layer: UI + Physics2D)</span></div>
+        <div style="margin-left:32px;">│&nbsp;&nbsp;&nbsp;├── 📁 <b>Holds</b> <span style="color:#888;">(空容器)</span></div>
+        <div style="margin-left:40px;">│&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── ⬤ <b>Hold_01~N</b></div>
+        <div style="margin-left:48px;">│&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;└── <span style="color:#F39C12;">HoldPoint.ts</span> + <span style="color:#F39C12;">CircleCollider2D</span> <span style="color:#888;">(isSensor: true)</span></div>
+        <div style="margin-left:32px;">│&nbsp;&nbsp;&nbsp;├── 📁 <b>Climber</b></div>
+        <div style="margin-left:40px;">│&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;└── <span style="color:#F39C12;">ClimbController.ts</span></div>
+        <div style="margin-left:40px;">│&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── 📁 <b>Torso</b></div>
+        <div style="margin-left:48px;">│&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;└── <span style="color:#E74C3C;">RigidBody2D</span> + <span style="color:#E74C3C;">BoxCollider2D</span> + <span style="color:#F39C12;">BodyPhysics.ts</span></div>
+        <div style="margin-left:40px;">│&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── 📁 <b>LeftArm</b> → 📁 <b>LeftUpperArm</b> <span style="color:#888;">(铰链连接到 Torso)</span></div>
+        <div style="margin-left:40px;">│&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── 📁 <b>LeftHand</b></div>
+        <div style="margin-left:48px;">│&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── <span style="color:#E74C3C;">CircleCollider2D</span> + <span style="color:#F39C12;">LimbDragHandler.ts</span></div>
+        <div style="margin-left:40px;">│&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── 📁 <b>RightArm</b> → 📁 <b>RightUpperArm</b> → 📁 <b>RightHand</b></div>
+        <div style="margin-left:48px;">│&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── <span style="color:#E74C3C;">CircleCollider2D</span> + <span style="color:#F39C12;">LimbDragHandler.ts</span></div>
+        <div style="margin-left:40px;">│&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── 📁 <b>LeftLeg</b> → 📁 <b>LeftThigh</b> → 📁 <b>LeftFoot</b></div>
+        <div style="margin-left:48px;">│&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── <span style="color:#E74C3C;">CircleCollider2D</span> + <span style="color:#F39C12;">LimbDragHandler.ts</span></div>
+        <div style="margin-left:40px;">│&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;└── 📁 <b>RightLeg</b> → 📁 <b>RightThigh</b> → 📁 <b>RightFoot</b></div>
+        <div style="margin-left:48px;">│&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── <span style="color:#E74C3C;">CircleCollider2D</span> + <span style="color:#F39C12;">LimbDragHandler.ts</span></div>
+        <div style="margin-left:24px;">├── 📁 <b>UI</b> <span style="color:#888;">(重置按钮、步骤计数等)</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>🔄 拖拽 & 吸附交互流程</h3>
+  <div class="mockup">
+    <div class="mockup-header">LimbDragHandler State Machine</div>
+    <div class="mockup-body">
+      <div style="display:flex; gap:10px; justify-content:center; text-align:center;">
+        <div style="background:#1A5276; border-radius:8px; padding:12px; color:#fff; min-width:90px;">
+          <b>FREE</b>
+          <p style="font-size:10px; color:#AED6F1;">肢体空闲<br/>未被触摸</p>
+        </div>
+        <div style="font-size:20px; color:#BDC3C7; align-self:center;">→</div>
+        <div style="background:#B9770E; border-radius:8px; padding:12px; color:#fff; min-width:90px;">
+          <b>DRAGGING</b>
+          <p style="font-size:10px; color:#FAD7A0;">手指拖动中<br/>跟随触摸点</p>
+        </div>
+        <div style="font-size:20px; color:#BDC3C7; align-self:center;">→</div>
+        <div style="background:#1A6B3C; border-radius:8px; padding:12px; color:#fff; min-width:90px;">
+          <b>ATTACHED</b>
+          <p style="font-size:10px; color:#A8E6CF;">吸附到支点<br/>关节已创建</p>
+        </div>
+      </div>
+      <div style="margin-top:15px; font-size:11px; color:#BDC3C7; line-height:1.8;">
+        <div><b>FREE → DRAGGING:</b> onTouchStart 命中 CircleCollider2D</div>
+        <div><b>DRAGGING:</b> onTouchMove 更新肢体世界坐标到触摸点</div>
+        <div><b>DRAGGING → ATTACHED:</b> onTouchEnd 时，遍历所有 HoldPoint，找距离 &lt; snapRadius 的最近支点，创建 DistanceJoint2D</div>
+        <div><b>DRAGGING → FREE:</b> onTouchEnd 时无支点可吸附，肢体回到原来位置</div>
+        <div><b>ATTACHED → DRAGGING:</b> 再次 onTouchStart 已吸附的肢体 → 先销毁关节，进入拖拽</div>
+        <div><b>ATTACHED 自动断开:</b> ClimbController.update() 检测 reactionForce &gt; breakForce → 销毁关节 → FREE</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>⚙️ 核心参数配置</h3>
+  <table style="width:100%; font-size:12px; border-collapse:collapse;">
+    <tr style="background:#34495E; color:#fff;">
+      <th style="padding:8px; text-align:left;">参数</th>
+      <th style="padding:8px; text-align:left;">所属组件</th>
+      <th style="padding:8px; text-align:left;">建议默认值</th>
+      <th style="padding:8px; text-align:left;">说明</th>
+    </tr>
+    <tr style="background:#2C3E50; color:#ECF0F1;">
+      <td style="padding:8px;"><code>snapRadius</code></td>
+      <td style="padding:8px;">LimbDragHandler</td>
+      <td style="padding:8px;">80px</td>
+      <td style="padding:8px;">肢体吸附支点的触发距离</td>
+    </tr>
+    <tr style="background:#1A252F; color:#ECF0F1;">
+      <td style="padding:8px;"><code>breakForce</code></td>
+      <td style="padding:8px;">ClimbController</td>
+      <td style="padding:8px;">2000</td>
+      <td style="padding:8px;">关节受力超过此值自动断开</td>
+    </tr>
+    <tr style="background:#2C3E50; color:#ECF0F1;">
+      <td style="padding:8px;"><code>bodyMass</code></td>
+      <td style="padding:8px;">Torso RigidBody2D</td>
+      <td style="padding:8px;">10</td>
+      <td style="padding:8px;">身体质量，越大越容易断开关节</td>
+    </tr>
+    <tr style="background:#1A252F; color:#ECF0F1;">
+      <td style="padding:8px;"><code>limbReach</code></td>
+      <td style="padding:8px;">LimbDragHandler</td>
+      <td style="padding:8px;">250px</td>
+      <td style="padding:8px;">肢体可拖拽的最大范围（从 Torso 算起）</td>
+    </tr>
+    <tr style="background:#2C3E50; color:#ECF0F1;">
+      <td style="padding:8px;"><code>stabilityCheckInterval</code></td>
+      <td style="padding:8px;">ClimbController</td>
+      <td style="padding:8px;">0.1s</td>
+      <td style="padding:8px;">稳定性检测频率</td>
+    </tr>
+    <tr style="background:#1A252F; color:#ECF0F1;">
+      <td style="padding:8px;"><code>gravityScale</code></td>
+      <td style="padding:8px;">Torso RigidBody2D</td>
+      <td style="padding:8px;">3.0</td>
+      <td style="padding:8px;">重力缩放，控制下垂力度</td>
+    </tr>
+  </table>
+</div>
+
+<div class="section">
+  <h3>📐 稳定性判定规则</h3>
+  <div class="mockup">
+    <div class="mockup-body" style="font-size:11px; color:#BDC3C7; line-height:1.8;">
+      <div style="display:flex; gap:12px;">
+        <div style="flex:1; background:#1A6B3C; border-radius:6px; padding:10px; text-align:center; color:#fff;">
+          <b>✅ 稳定</b><br/>
+          anchoredCount ≥ 2<br/>
+          <span style="font-size:10px; color:#A8E6CF;">且至少含 1 手</span>
+        </div>
+        <div style="flex:1; background:#B9770E; border-radius:6px; padding:10px; text-align:center; color:#fff;">
+          <b>⚠️ 不稳定</b><br/>
+          anchoredCount = 1<br/>
+          <span style="font-size:10px; color:#FAD7A0;">2 秒内需再固定一点</span>
+        </div>
+        <div style="flex:1; background:#922B21; border-radius:6px; padding:10px; text-align:center; color:#fff;">
+          <b>💀 坠落</b><br/>
+          anchoredCount = 0<br/>
+          <span style="font-size:10px; color:#F5B7B1;">身体自由下落</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>📋 包含的文件清单</h3>
+  <div style="color:#ECF0F1; font-size:13px; line-height:2;">
+    <div>📄 <code>assets/scripts/ClimbController.ts</code> — 全局控制器</div>
+    <div>📄 <code>assets/scripts/LimbDragHandler.ts</code> — 拖拽 & 吸附逻辑</div>
+    <div>📄 <code>assets/scripts/HoldPoint.ts</code> — 支点数据</div>
+    <div>📄 <code>assets/scripts/BodyPhysics.ts</code> — 躯干物理管理</div>
+    <div>📄 <code>assets/scripts/GameConfig.ts</code> — 常量 & 参数集中管理</div>
+    <div>📄 <code>assets/scenes/GameScene.scene</code> — 游戏场景</div>
+    <div>📄 <code>Editor 配置步骤文档</code> — 在 terminal 中输出</div>
+  </div>
+</div>
+
+<div class="section">
+  <p style="color:#BDC3C7; margin-top:20px;">以上是完整的设计方案。请在浏览器中查看，然后在终端中确认：</p>
+  <p style="color:#ECF0F1;">✅ 设计符合预期？需要调整任何部分吗？</p>
+</div>

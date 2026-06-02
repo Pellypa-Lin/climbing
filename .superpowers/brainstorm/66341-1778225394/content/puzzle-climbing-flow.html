@@ -1,0 +1,118 @@
+<h2>路线解谜型攀岩 — 玩法流程</h2>
+<p class="subtitle">确定性的支点移动，注重路线规划而非实时物理</p>
+
+<div class="section">
+  <h3>🎯 核心玩法循环</h3>
+  <div class="mockup">
+    <div class="mockup-header">Gameplay Loop</div>
+    <div class="mockup-body">
+      <div style="display:flex; gap:12px; justify-content:center; text-align:center; flex-wrap:wrap;">
+        <div style="flex:1; min-width:100px; background:#1A6B3C; border-radius:8px; padding:15px; color:#fff;">
+          <div style="font-size:20px; margin-bottom:6px;">1️⃣</div>
+          <b>观察路线</b>
+          <p style="font-size:10px; color:#A8E6CF; margin-top:4px;">查看可用的支点分布，规划移动顺序</p>
+        </div>
+        <div style="flex:1; min-width:100px; background:#1A5276; border-radius:8px; padding:15px; color:#fff;">
+          <div style="font-size:20px; margin-bottom:6px;">2️⃣</div>
+          <b>拖拽手/脚</b>
+          <p style="font-size:10px; color:#AED6F1; margin-top:4px;">选择一个肢体拖到目标支点附近</p>
+        </div>
+        <div style="flex:1; min-width:100px; background:#7D3C98; border-radius:8px; padding:15px; color:#fff;">
+          <div style="font-size:20px; margin-bottom:6px;">3️⃣</div>
+          <b>自动吸附</b>
+          <p style="font-size:10px; color:#D7BDE2; margin-top:4px;">肢体靠近支点时自动吸附并锁定</p>
+        </div>
+        <div style="flex:1; min-width:100px; background:#B9770E; border-radius:8px; padding:15px; color:#fff;">
+          <div style="font-size:20px; margin-bottom:6px;">4️⃣</div>
+          <b>身体跟随</b>
+          <p style="font-size:10px; color:#FAD7A0; margin-top:4px;">身体重心根据已固定的肢体调整位置</p>
+        </div>
+        <div style="flex:1; min-width:100px; background:#922B21; border-radius:8px; padding:15px; color:#fff;">
+          <div style="font-size:20px; margin-bottom:6px;">5️⃣</div>
+          <b>到达终点</b>
+          <p style="font-size:10px; color:#F5B7B1; margin-top:4px;">两只手都到达顶部支点 → 完成关卡</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>🤔 解谜型 vs 自由攀岩的关键区别</h3>
+  <table style="width:100%; font-size:13px; border-collapse:collapse;">
+    <tr style="background:#34495E; color:#fff;">
+      <th style="padding:8px; text-align:left;">维度</th>
+      <th style="padding:8px; text-align:left;">路线解谜型 ✅</th>
+      <th style="padding:8px; text-align:left;">自由攀岩型 ❌</th>
+    </tr>
+    <tr style="background:#2C3E50; color:#ECF0F1;">
+      <td style="padding:8px;">重力影响</td>
+      <td style="padding:8px;">简化 — 仅当没有足够支撑时触发掉落</td>
+      <td style="padding:8px;">实时重力，需要持续对抗</td>
+    </tr>
+    <tr style="background:#1A252F; color:#ECF0F1;">
+      <td style="padding:8px;">移动方式</td>
+      <td style="padding:8px;">离散步骤 — 一次移动一个肢体</td>
+      <td style="padding:8px;">连续拖拽，多肢体可同时移动</td>
+    </tr>
+    <tr style="background:#2C3E50; color:#ECF0F1;">
+      <td style="padding:8px;">关节断开</td>
+      <td style="padding:8px;">手动释放 或 平衡条件不满足</td>
+      <td style="padding:8px;">基于关节受力阈值</td>
+    </tr>
+    <tr style="background:#1A252F; color:#ECF0F1;">
+      <td style="padding:8px;">失败条件</td>
+      <td style="padding:8px;">身体掉落（支撑不足） 或 不可逆步骤</td>
+      <td style="padding:8px;">任何关节受力过大断开</td>
+    </tr>
+  </table>
+</div>
+
+<div class="section">
+  <h3>📐 平衡判定（灵感来自真正的攀岩）</h3>
+  <div class="mockup">
+    <div class="mockup-header">Stability Rules</div>
+    <div class="mockup-body">
+      <div style="display:flex; gap:15px;">
+        <div style="flex:1; background:#1A6B3C; border-radius:8px; padding:15px; color:#fff; text-align:center;">
+          <div style="font-size:28px;">✅</div>
+          <b>稳定状态</b>
+          <p style="font-size:11px; color:#A8E6CF;">至少 1 手 + 1 脚锚定<br/>或 2 手锚定</p>
+          <div style="margin-top:8px; background:rgba(255,255,255,0.15); border-radius:4px; padding:8px; text-align:left;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span style="font-size:20px;">🧗</span>
+              <span style="font-size:11px;">身体可以挂在墙上</span>
+            </div>
+          </div>
+        </div>
+        <div style="flex:1; background:#922B21; border-radius:8px; padding:15px; color:#fff; text-align:center;">
+          <div style="font-size:28px;">⚠️</div>
+          <b>不稳定状态</b>
+          <p style="font-size:11px; color:#F5B7B1;">仅 1 个肢体锚定<br/>身体开始摇晃/下滑</p>
+          <div style="margin-top:8px; background:rgba(255,255,255,0.15); border-radius:4px; padding:8px; text-align:left;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span style="font-size:20px;">😰</span>
+              <span style="font-size:11px;">需要在 X 秒内固定另一个点</span>
+            </div>
+          </div>
+        </div>
+        <div style="flex:1; background:#7B241C; border-radius:8px; padding:15px; color:#fff; text-align:center;">
+          <div style="font-size:28px;">💀</div>
+          <b>坠落</b>
+          <p style="font-size:11px; color:#F1948A;">无任何锚定点<br/>角色掉落，关卡失败</p>
+          <div style="margin-top:8px; background:rgba(255,255,255,0.15); border-radius:4px; padding:8px; text-align:left;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span style="font-size:20px;">💥</span>
+              <span style="font-size:11px;">重置到上一个检查点</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>❓ 接下来的关键问题</h3>
+  <p style="color:#BDC3C7;">请查看浏览器中的设计，然后在终端中回答：这个解谜型攀岩的玩法和平衡判定是否符合你的预期？有什么需要调整的？</p>
+</div>

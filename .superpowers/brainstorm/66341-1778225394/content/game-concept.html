@@ -1,0 +1,154 @@
+<h2>攀岩游戏核心架构</h2>
+<p class="subtitle">角色层级结构 + 物理关节吸附模型 — 请在浏览器中查看并给出反馈</p>
+
+<div class="section">
+  <h3>🎮 游戏场景布局（2D 侧视图）</h3>
+  <div class="mockup">
+    <div class="mockup-header">Game Scene Layout</div>
+    <div class="mockup-body">
+      <div style="display:flex; gap:20px; align-items:flex-start;">
+        <!-- Climbing Wall -->
+        <div style="flex:1; background:linear-gradient(180deg, #5D6D7E 0%, #2C3E50 100%); border-radius:8px; padding:15px; min-height:350px; position:relative;">
+          <div style="color:#fff; font-size:12px; margin-bottom:8px; text-align:center;">🧗 攀岩墙</div>
+          <!-- Holds -->
+          <div style="position:absolute; top:30px; left:40px; width:24px; height:24px; background:#E67E22; border-radius:50%; box-shadow:inset 0 2px 4px rgba(0,0,0,0.3);"></div>
+          <div style="position:absolute; top:70px; left:120px; width:20px; height:20px; background:#E67E22; border-radius:50%; box-shadow:inset 0 2px 4px rgba(0,0,0,0.3);"></div>
+          <div style="position:absolute; top:110px; left:50px; width:28px; height:18px; background:#27AE60; border-radius:40%; box-shadow:inset 0 2px 4px rgba(0,0,0,0.3);"></div>
+          <div style="position:absolute; top:150px; left:130px; width:22px; height:22px; background:#E67E22; border-radius:50%; box-shadow:inset 0 2px 4px rgba(0,0,0,0.3);"></div>
+          <div style="position:absolute; top:200px; left:60px; width:26px; height:20px; background:#C0392B; border-radius:30%; box-shadow:inset 0 2px 4px rgba(0,0,0,0.3);"></div>
+          <div style="position:absolute; top:240px; left:110px; width:20px; height:20px; background:#E67E22; border-radius:50%; box-shadow:inset 0 2px 4px rgba(0,0,0,0.3);"></div>
+          <div style="position:absolute; top:290px; left:40px; width:24px; height:24px; background:#27AE60; border-radius:50%; box-shadow:inset 0 2px 4px rgba(0,0,0,0.3);"></div>
+          <div style="position:absolute; top:310px; left:140px; width:18px; height:18px; background:#E67E22; border-radius:50%; box-shadow:inset 0 2px 4px rgba(0,0,0,0.3);"></div>
+          <!-- Character stick figure -->
+          <div style="position:absolute; top:60px; left:70px;">
+            <!-- Head -->
+            <div style="width:22px; height:22px; background:#F1C40F; border-radius:50%; margin:0 auto; border:2px solid #D4AC0D;"></div>
+            <!-- Torso -->
+            <div style="width:8px; height:50px; background:#F1C40F; margin:0 auto; border-radius:4px;"></div>
+            <!-- Arms -->
+            <div style="position:absolute; top:28px; left:-25px; width:25px; height:6px; background:#F1C40F; transform:rotate(-30deg); border-radius:3px;"></div>
+            <div style="position:absolute; top:28px; left:8px; width:25px; height:6px; background:#F1C40F; transform:rotate(45deg); border-radius:3px;"></div>
+            <!-- Legs -->
+            <div style="position:absolute; top:50px; left:-15px; width:25px; height:6px; background:#F1C40F; transform:rotate(-20deg); border-radius:3px;"></div>
+            <div style="position:absolute; top:50px; left:-2px; width:25px; height:6px; background:#F1C40F; transform:rotate(40deg); border-radius:3px;"></div>
+            <!-- Hand indicators -->
+            <div style="position:absolute; top:24px; left:-28px; width:10px; height:10px; background:#E74C3C; border-radius:50%;"></div>
+            <div style="position:absolute; top:42px; left:22px; width:10px; height:10px; background:#E74C3C; border-radius:50%;"></div>
+            <!-- Foot indicators -->
+            <div style="position:absolute; top:56px; left:-18px; width:10px; height:10px; background:#3498DB; border-radius:50%;"></div>
+            <div style="position:absolute; top:62px; left:12px; width:10px; height:10px; background:#3498DB; border-radius:50%;"></div>
+          </div>
+          <!-- Labels -->
+          <div style="position:absolute; bottom:8px; left:8px; color:#BDC3C7; font-size:10px;">⬤ 支点 (Holds) &nbsp; 🔴 手 &nbsp; 🔵 脚</div>
+        </div>
+        <!-- Legend -->
+        <div style="width:140px;">
+          <div class="placeholder" style="font-size:12px; text-align:left; line-height:1.8;">
+            🔴 <b>手 (Hands)</b><br/>
+            &nbsp;&nbsp;&nbsp;可拖拽，吸附支点<br/>
+            🔵 <b>脚 (Feet)</b><br/>
+            &nbsp;&nbsp;&nbsp;可拖拽，支撑身体<br/>
+            ⬤ <b>支点 (Holds)</b><br/>
+            &nbsp;&nbsp;&nbsp;墙体上的攀岩点<br/>
+            🟡 <b>身体 (Body)</b><br/>
+            &nbsp;&nbsp;&nbsp;受重力影响的核心
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>🏗️ 角色节点层级结构</h3>
+  <div class="mockup">
+    <div class="mockup-header">Node Hierarchy (Cocos Creator)</div>
+    <div class="mockup-body">
+      <div style="font-family:monospace; font-size:13px; line-height:2;">
+        <div style="margin-left:0px;">📁 <b>Climber</b> <span style="color:#888;">(Node + RigidBody2D)</span></div>
+        <div style="margin-left:20px;">├── 📁 <b>Torso</b> <span style="color:#888;">(Sprite + BoxCollider2D)</span></div>
+        <div style="margin-left:20px;">├── 📁 <b>LeftArm</b></div>
+        <div style="margin-left:40px;">│&nbsp;&nbsp;&nbsp;├── 📁 <b>LeftUpperArm</b> <span style="color:#888;">(Sprite + HingeJoint)</span></div>
+        <div style="margin-left:40px;">│&nbsp;&nbsp;&nbsp;└── 📁 <b>LeftHand</b> <span style="color:#888;">(Sprite + CircleCollider + DragHandler)</span></div>
+        <div style="margin-left:20px;">├── 📁 <b>RightArm</b></div>
+        <div style="margin-left:40px;">│&nbsp;&nbsp;&nbsp;├── 📁 <b>RightUpperArm</b> <span style="color:#888;">(Sprite + HingeJoint)</span></div>
+        <div style="margin-left:40px;">│&nbsp;&nbsp;&nbsp;└── 📁 <b>RightHand</b> <span style="color:#888;">(Sprite + CircleCollider + DragHandler)</span></div>
+        <div style="margin-left:20px;">├── 📁 <b>LeftLeg</b></div>
+        <div style="margin-left:40px;">│&nbsp;&nbsp;&nbsp;├── 📁 <b>LeftThigh</b> <span style="color:#888;">(Sprite + HingeJoint)</span></div>
+        <div style="margin-left:40px;">│&nbsp;&nbsp;&nbsp;└── 📁 <b>LeftFoot</b> <span style="color:#888;">(Sprite + CircleCollider + DragHandler)</span></div>
+        <div style="margin-left:20px;">└── 📁 <b>RightLeg</b></div>
+        <div style="margin-left:40px;">&nbsp;&nbsp;&nbsp;&nbsp;├── 📁 <b>RightThigh</b> <span style="color:#888;">(Sprite + HingeJoint)</span></div>
+        <div style="margin-left:40px;">&nbsp;&nbsp;&nbsp;&nbsp;└── 📁 <b>RightFoot</b> <span style="color:#888;">(Sprite + CircleCollider + DragHandler)</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>⚙️ 物理关节吸附机制</h3>
+  <div class="mockup">
+    <div class="mockup-header">Hold Attachment Flow</div>
+    <div class="mockup-body">
+      <div style="display:flex; gap:15px; justify-content:center; text-align:center;">
+        <div style="flex:1; background:#2C3E50; border-radius:8px; padding:15px; color:#fff;">
+          <div style="font-size:24px; margin-bottom:8px;">1️⃣</div>
+          <b>拖拽肢体</b>
+          <p style="font-size:11px; color:#BDC3C7; margin-top:6px;">手指拖拽 Hand/Foot 节点移动</p>
+          <div style="margin-top:8px; border:2px dashed #E74C3C; border-radius:4px; padding:4px; font-size:10px;">
+            🔴 拖拽中...
+          </div>
+        </div>
+        <div style="flex:1; background:#2C3E50; border-radius:8px; padding:15px; color:#fff;">
+          <div style="font-size:24px; margin-bottom:8px;">2️⃣</div>
+          <b>距离检测</b>
+          <p style="font-size:11px; color:#BDC3C7; margin-top:6px;">检测肢体与最近支点的距离</p>
+          <div style="margin-top:8px; background:#27AE60; border-radius:4px; padding:4px; font-size:10px;">
+            ✅ 在吸附范围内
+          </div>
+        </div>
+        <div style="flex:1; background:#2C3E50; border-radius:8px; padding:15px; color:#fff;">
+          <div style="font-size:24px; margin-bottom:8px;">3️⃣</div>
+          <b>创建关节</b>
+          <p style="font-size:11px; color:#BDC3C7; margin-top:6px;">自动创建 DistanceJoint2D 连接</p>
+          <div style="margin-top:8px; background:#3498DB; border-radius:4px; padding:4px; font-size:10px;">
+            🔗 Joint 已创建
+          </div>
+        </div>
+        <div style="flex:1; background:#2C3E50; border-radius:8px; padding:15px; color:#fff;">
+          <div style="font-size:24px; margin-bottom:8px;">4️⃣</div>
+          <b>受力检测/断开</b>
+          <p style="font-size:11px; color:#BDC3C7; margin-top:6px;">受力过大或拖拽离开时断开</p>
+          <div style="margin-top:8px; background:#C0392B; border-radius:4px; padding:4px; font-size:10px;">
+            💥 Joint 断开
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>🔗 关节自动断开条件</h3>
+  <table style="width:100%; font-size:13px; border-collapse:collapse;">
+    <tr style="background:#34495E; color:#fff;">
+      <th style="padding:8px; text-align:left;">断开条件</th>
+      <th style="padding:8px; text-align:left;">触发逻辑</th>
+      <th style="padding:8px; text-align:left;">实现方式</th>
+    </tr>
+    <tr style="background:#2C3E50; color:#ECF0F1;">
+      <td style="padding:8px;">1. 拖拽力 > 阈值</td>
+      <td style="padding:8px;">用户将肢体拖离支点太远</td>
+      <td style="padding:8px;">onTouchMove 中检测距离</td>
+    </tr>
+    <tr style="background:#1A252F; color:#ECF0F1;">
+      <td style="padding:8px;">2. 关节受力 > 阈值</td>
+      <td style="padding:8px;">重力 + 身体重量超过关节承受力</td>
+      <td style="padding:8px;">update() 中检测 joint.reactionForce</td>
+    </tr>
+    <tr style="background:#2C3E50; color:#ECF0F1;">
+      <td style="padding:8px;">3. 支点破坏</td>
+      <td style="padding:8px;">支点本身被设置为可破坏且触发</td>
+      <td style="padding:8px;">Hold 组件发出事件通知</td>
+    </tr>
+  </table>
+</div>

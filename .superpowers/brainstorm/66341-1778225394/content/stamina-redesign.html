@@ -1,0 +1,162 @@
+<h2>耐力值 + 双手规则 — 重新设计稳定性逻辑</h2>
+<p class="subtitle">用耐力替代"不稳定倒计时"，用双手规则替代"锚点计数"</p>
+
+<div class="section">
+  <h3>🔥 耐力值系统</h3>
+  <div class="mockup">
+    <div class="mockup-header">Stamina Flow</div>
+    <div class="mockup-body">
+      <div style="display:flex; gap:15px; align-items:center; justify-content:center;">
+        <div style="flex:1; text-align:center; background:#1A5276; border-radius:8px; padding:15px; color:#fff;">
+          <div style="font-size:24px;">🖐️</div>
+          <b>拖拽肢体中</b>
+          <p style="font-size:11px; color:#AED6F1; margin-top:4px;">耐力每秒 -<span style="color:#E74C3C;">drainRate</span></p>
+          <div style="margin-top:6px; background:#E74C3C; height:6px; border-radius:3px; width:100%;"></div>
+          <p style="font-size:10px; color:#F1948A; margin-top:2px;">拖拽手/脚都消耗</p>
+        </div>
+        <div style="font-size:28px; color:#BDC3C7;">→</div>
+        <div style="flex:1; text-align:center; background:#1A6B3C; border-radius:8px; padding:15px; color:#fff;">
+          <div style="font-size:24px;">🧗</div>
+          <b>吸附在支点上</b>
+          <p style="font-size:11px; color:#A8E6CF; margin-top:4px;">耐力每秒 +<span style="color:#2ECC71;">recoveryRate</span></p>
+          <div style="margin-top:6px; background:#2ECC71; height:6px; border-radius:3px; width:100%;"></div>
+          <p style="font-size:10px; color:#A8E6CF; margin-top:2px;">至少 1 手锚定 + 未拖拽</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>✋ 双手规则</h3>
+  <div class="mockup">
+    <div class="mockup-header">Two-Hand Constraint</div>
+    <div class="mockup-body">
+      <div style="display:flex; gap:12px;">
+        <div style="flex:1; background:#1A6B3C; border-radius:8px; padding:15px; color:#fff; text-align:center;">
+          <div style="font-size:24px;">✅</div>
+          <b>允许</b>
+          <div style="margin-top:8px; font-size:11px; color:#A8E6CF; line-height:1.7;">
+            <div>左手在支点 + 右手拖拽中</div>
+            <div>右手在支点 + 左手拖拽中</div>
+            <div>双手都在支点上</div>
+          </div>
+          <p style="font-size:10px; color:#7DCEA0; margin-top:6px;">始终至少 1 只手在支点上</p>
+        </div>
+        <div style="flex:1; background:#922B21; border-radius:8px; padding:15px; color:#fff; text-align:center;">
+          <div style="font-size:24px;">💀</div>
+          <b>坠落</b>
+          <div style="margin-top:8px; font-size:11px; color:#F5B7B1; line-height:1.7;">
+            <div>双手同时拖拽中</div>
+            <div>双手都空闲（未吸附）</div>
+            <div>一只拖拽 + 另一只空闲</div>
+          </div>
+          <p style="font-size:10px; color:#F1948A; margin-top:6px;">没有任何手锚定 → 立即坠落</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>📊 新稳定性判定（两态）</h3>
+  <table style="width:100%; font-size:12px; border-collapse:collapse;">
+    <tr style="background:#34495E; color:#fff;">
+      <th style="padding:8px; text-align:left;">状态</th>
+      <th style="padding:8px; text-align:left;">条件</th>
+      <th style="padding:8px; text-align:left;">行为</th>
+    </tr>
+    <tr style="background:#1A6B3C; color:#ECF0F1;">
+      <td style="padding:8px;"><b>✅ 稳定 (Stable)</b></td>
+      <td style="padding:8px;">≥1 手锚定 <b>且</b> 耐力 &gt; 0</td>
+      <td style="padding:8px;">正常游戏，可拖拽肢体</td>
+    </tr>
+    <tr style="background:#922B21; color:#ECF0F1;">
+      <td style="padding:8px;"><b>💀 坠落 (Fall)</b></td>
+      <td style="padding:8px;">耐力 = 0 <b>或</b> 0 手锚定</td>
+      <td style="padding:8px;">销毁所有关节，身体自由下落，关卡重置</td>
+    </tr>
+  </table>
+</div>
+
+<div class="section">
+  <h3>🔄 耐力变化规则总结</h3>
+  <table style="width:100%; font-size:12px; border-collapse:collapse;">
+    <tr style="background:#34495E; color:#fff;">
+      <th style="padding:8px; text-align:left;">条件</th>
+      <th style="padding:8px; text-align:left;">耐力变化</th>
+      <th style="padding:8px; text-align:left;">速率</th>
+    </tr>
+    <tr style="background:#2C3E50; color:#ECF0F1;">
+      <td style="padding:8px;">正在拖拽任何肢体（手或脚）</td>
+      <td style="padding:8px; color:#E74C3C;">↓ 消耗</td>
+      <td style="padding:8px;"><code>drainRate: 25/s</code></td>
+    </tr>
+    <tr style="background:#1A252F; color:#ECF0F1;">
+      <td style="padding:8px;">未拖拽 + 至少 1 手锚定</td>
+      <td style="padding:8px; color:#2ECC71;">↑ 恢复</td>
+      <td style="padding:8px;"><code>recoveryRate: 30/s</code></td>
+    </tr>
+    <tr style="background:#2C3E50; color:#ECF0F1;">
+      <td style="padding:8px;">耐力到达 0</td>
+      <td style="padding:8px; color:#E74C3C;">💀 坠落</td>
+      <td style="padding:8px;">立即</td>
+    </tr>
+    <tr style="background:#1A252F; color:#ECF0F1;">
+      <td style="padding:8px;">0 手锚定</td>
+      <td style="padding:8px; color:#E74C3C;">💀 坠落</td>
+      <td style="padding:8px;">立即</td>
+    </tr>
+  </table>
+</div>
+
+<div class="section">
+  <h3>⚙️ 新增参数</h3>
+  <table style="width:100%; font-size:12px; border-collapse:collapse;">
+    <tr style="background:#34495E; color:#fff;">
+      <th style="padding:8px; text-align:left;">参数</th>
+      <th style="padding:8px; text-align:left;">默认值</th>
+      <th style="padding:8px; text-align:left;">说明</th>
+    </tr>
+    <tr style="background:#2C3E50; color:#ECF0F1;">
+      <td style="padding:8px;"><code>maxStamina</code></td>
+      <td style="padding:8px;">100</td>
+      <td style="padding:8px;">最大耐力值</td>
+    </tr>
+    <tr style="background:#1A252F; color:#ECF0F1;">
+      <td style="padding:8px;"><code>staminaDrainRate</code></td>
+      <td style="padding:8px;">25 /秒</td>
+      <td style="padding:8px;">拖拽时每秒消耗（≈4 秒拖拽窗口）</td>
+    </tr>
+    <tr style="background:#2C3E50; color:#ECF0F1;">
+      <td style="padding:8px;"><code>staminaRecoveryRate</code></td>
+      <td style="padding:8px;">30 /秒</td>
+      <td style="padding:8px;">静止锚定时的恢复速率</td>
+    </tr>
+  </table>
+</div>
+
+<div class="section">
+  <h3>📋 更新后的脚本职责</h3>
+  <table style="width:100%; font-size:12px; border-collapse:collapse;">
+    <tr style="background:#34495E; color:#fff;">
+      <th style="padding:8px; text-align:left;">脚本</th>
+      <th style="padding:8px; text-align:left;">原有职责</th>
+      <th style="padding:8px; text-align:left;">新增职责</th>
+    </tr>
+    <tr style="background:#2C3E50; color:#ECF0F1;">
+      <td style="padding:8px;"><code>ClimbController.ts</code></td>
+      <td style="padding:8px;">状态管理、稳定性检测</td>
+      <td style="padding:8px;"><b>+ 耐力值管理</b>（消耗/恢复/归零坠落）<br/><b>+ 双手规则检测</b></td>
+    </tr>
+    <tr style="background:#1A252F; color:#ECF0F1;">
+      <td style="padding:8px;"><code>LimbDragHandler.ts</code></td>
+      <td style="padding:8px;">拖拽事件、吸附/释放</td>
+      <td style="padding:8px;"><b>+ 通知 ClimbController</b> 拖拽开始/结束 + 手/脚标识</td>
+    </tr>
+  </table>
+</div>
+
+<div class="section">
+  <p style="color:#BDC3C7; margin-top:20px;">核心变化：<b>三态（稳定/不稳定/坠落）→ 两态（稳定/坠落）</b>，用耐力+双手规则替代"不稳定倒计时"。请查看浏览器后确认。</p>
+</div>
