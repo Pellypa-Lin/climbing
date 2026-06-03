@@ -24,6 +24,7 @@ export class LimbDragHandler extends Component {
 
     get isDragging(): boolean { return this._isDragging; }
     get isSnapped(): boolean { return this._snappedFulcrum !== null; }
+    get isSnappedToVictory(): boolean { return this._snappedFulcrum !== null && this._snappedFulcrum.isVictory; }
 
     /** 在当前位置尝试吸附到支点（用于游戏初始化） */
     tryInitialSnap(): void {

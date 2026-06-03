@@ -11,11 +11,11 @@ export class StaminaRing extends Component {
         if (this.fillSprite) {
             this.fillSprite.type = Sprite.Type.FILLED;
             this.fillSprite.fillType = Sprite.FillType.RADIAL;
-            this.fillSprite.fillStart = 0.25; // 从顶部(12点方向)开始
+            this.fillSprite.fillStart = 0.25;
             this.fillSprite.fillRange = 1;
-            console.log('[StaminaRing] Sprite configured: FILLED + RADIAL, fillStart=0.25');
+            console.log('[StaminaRing] fillSprite configured');
         } else {
-            console.warn('[StaminaRing] fillSprite 未配置！请在编辑器中将 Fill 节点拖入 fillSprite 属性');
+            console.warn('[StaminaRing] fillSprite is null');
         }
     }
 

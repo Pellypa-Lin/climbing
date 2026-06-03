@@ -1,12 +1,9 @@
-import { _decorator, Component, Node, EventTouch, EventMouse, UITransform, Vec3, Camera, director } from 'cc';
-import { ClimbController } from './ClimbController';
+import { _decorator, Component, Node, EventTouch, EventMouse, UITransform, Vec3, Camera, director, Label } from 'cc';
 
 const { ccclass, property } = _decorator;
 
 @ccclass('GameUI')
 export class GameUI extends Component {
-    @property({ type: ClimbController, tooltip: 'ClimbController 引用' })
-    climbController: ClimbController | null = null;
 
     private _canvas: Node | null = null;
     private _camera: Camera | null = null;
@@ -33,6 +30,12 @@ export class GameUI extends Component {
         }
     }
 
+    private _findClimbController(): any {
+        const climberNode = this.node.getChildByName('Climber');
+        if (!climberNode) return null;
+        return climberNode.getComponent('ClimbController');
+    }
+
     private _onClick(event: EventTouch | EventMouse): void {
         if (!this.node.active) return;
 
@@ -53,7 +56,7 @@ export class GameUI extends Component {
         const restartBtn = this._findNodeByName(this.node, 'RestartButton');
         if (restartBtn && this._hitTest(restartBtn, worldX, worldY)) {
             console.log('[GameUI] RestartButton clicked');
-            this.climbController?.restart();
+            this._findClimbController()?.restart();
             return;
         }
 
@@ -85,5 +88,40 @@ export class GameUI extends Component {
         const bottom = wp.y - ap.y * h;
         return wx >= left && wx <= left + w
             && wy >= bottom && wy <= bottom + h;
+    }
+
+    /**
+     * 显示胜利弹窗，更新通关耗时和星级评定。
+     * 由 ClimbController._onVictory() 调用。
+     */
+    public showVictory(elapsed: number, stars: number): void {
+        // 从 Canvas 下直接查找 VictoryPanel（不依赖 climbController 引用）
+        const panel = this._findNodeByName(this.node, 'VictoryPanel');
+        if (!panel) {
+            console.warn('[GameUI] VictoryPanel not found');
+            return;
+        }
+
+        // 更新通关耗时
+        const timeLabelNode = this._findNodeByName(panel, 'TimeLabel');
+        if (timeLabelNode) {
+            const label = timeLabelNode.getComponent(Label);
+            if (label) {
+                label.string = `通关耗时：${elapsed.toFixed(1)} 秒`;
+            }
+        }
+
+        // 更新星级展示
+        const starsDisplayNode = this._findNodeByName(panel, 'StarsDisplay');
+        if (starsDisplayNode) {
+            const label = starsDisplayNode.getComponent(Label);
+            if (label) {
+                if (stars >= 3) label.string = '★★★';
+                else if (stars === 2) label.string = '★★☆';
+                else label.string = '★☆☆';
+            }
+        }
+
+        panel.active = true;
     }
 }

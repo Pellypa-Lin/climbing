@@ -2,7 +2,8 @@
 
 import { _decorator, Component, Node, EventTouch, EventMouse,
     UITransform, Vec3, Camera, Label, Sprite, Color, director } from 'cc';
-import { LevelConfig, isLevelUnlocked, getDifficultyStars } from './LevelConfig';
+import { LevelConfig, isLevelUnlocked, getPlayerStarsDisplay, getLevelBestTime } from './LevelConfig';
+import { applyEnginePatch } from './EnginePatch';
 
 const { ccclass } = _decorator;
 
@@ -12,6 +13,8 @@ interface CardEntry {
     bgNode: Node;
     iconNode: Node;
     lockNode: Node;
+    starsNode: Node;
+    timeNode: Node;
 }
 
 @ccclass('HomeUI')
@@ -35,6 +38,8 @@ export class HomeUI extends Component {
     }
 
     start(): void {
+        applyEnginePatch();
+
         this.node.on(Node.EventType.TOUCH_END, this._onClick, this);
         this.node.on(Node.EventType.MOUSE_UP, this._onClick, this);
         this._buildCards();
@@ -92,17 +97,29 @@ export class HomeUI extends Component {
             label.verticalAlign = Label.VerticalAlign.CENTER;
             labelNode.setParent(cardNode);
 
-            // StarsLabel
+            // StarsLabel — 玩家实际星级
             const starsNode = new Node('StarsLabel');
             starsNode.addComponent(UITransform).setContentSize(200, 30);
             starsNode.setPosition(0, -75, 0);
             const starsLabel = starsNode.addComponent(Label);
-            starsLabel.string = getDifficultyStars(level.difficulty);
+            starsLabel.string = getPlayerStarsDisplay(level.id);
             starsLabel.fontSize = 24;
             starsLabel.color = new Color(200, 160, 40, 255);
             starsLabel.horizontalAlign = Label.HorizontalAlign.CENTER;
             starsLabel.verticalAlign = Label.VerticalAlign.CENTER;
             starsNode.setParent(cardNode);
+
+            // TimeLabel — 最佳通关时间
+            const timeNode = new Node('TimeLabel');
+            timeNode.addComponent(UITransform).setContentSize(200, 24);
+            timeNode.setPosition(0, -100, 0);
+            const timeLabel = timeNode.addComponent(Label);
+            timeLabel.string = '';
+            timeLabel.fontSize = 18;
+            timeLabel.color = new Color(120, 120, 120, 255);
+            timeLabel.horizontalAlign = Label.HorizontalAlign.CENTER;
+            timeLabel.verticalAlign = Label.VerticalAlign.CENTER;
+            timeNode.setParent(cardNode);
 
             // Lock overlay
             const lockNode = new Node('Lock');
@@ -124,7 +141,7 @@ export class HomeUI extends Component {
             lockNode.setParent(cardNode);
             cardNode.setParent(this.node);
 
-            this._cards.push({ levelId: level.id, cardNode, bgNode, iconNode, lockNode });
+            this._cards.push({ levelId: level.id, cardNode, bgNode, iconNode, lockNode, starsNode, timeNode });
         }
     }
 
@@ -141,6 +158,24 @@ export class HomeUI extends Component {
 
             const iconSprite = card.iconNode.getComponent(Sprite);
             if (iconSprite) iconSprite.color = unlocked ? white : grey;
+
+            // 刷新星级显示
+            const starsLabel = card.starsNode.getComponent(Label);
+            if (starsLabel) {
+                starsLabel.string = getPlayerStarsDisplay(card.levelId);
+            }
+
+            // 刷新最佳时间
+            const timeLabel = card.timeNode.getComponent(Label);
+            const bestTime = getLevelBestTime(card.levelId);
+            if (timeLabel) {
+                if (bestTime > 0) {
+                    timeLabel.string = `最快 ${bestTime.toFixed(1)}s`;
+                    card.timeNode.active = true;
+                } else {
+                    card.timeNode.active = false;
+                }
+            }
         }
     }
 
@@ -166,7 +201,7 @@ export class HomeUI extends Component {
 
             const level = LevelConfig.LEVELS.find(l => l.id === card.levelId);
             if (level) {
-                console.log(`[HomeUI] Loading level ${card.levelId}: ${level.sceneName}`);
+                console.log(`[HomeUI] Loading scene: ${level.sceneName}`);
                 director.loadScene(level.sceneName);
             }
             return;

@@ -5,7 +5,8 @@ import { LimbDragHandler } from './LimbDragHandler';
 import { Fulcrum } from './Fulcrum';
 import { GameConfig } from './GameConfig';
 import { StaminaRing } from './StaminaRing';
-import { setLastCompletedLevel } from './LevelConfig';
+import { LevelConfig, setLastCompletedLevel, setLevelStars, setLevelBestTime } from './LevelConfig';
+import { applyEnginePatch } from './EnginePatch';
 
 const { ccclass, property } = _decorator;
 
@@ -38,6 +39,9 @@ export class ClimbController extends Component {
     @property({ tooltip: '体力环相对头部的偏移（右上）' })
     staminaRingOffset: Vec2 = new Vec2(30, 20);
 
+    // 运行时从 Canvas 子节点中查找 GameUI（避免与 GameUI 循环依赖）
+    gameUI: any = null;
+
     private _handlers: LimbDragHandler[] = [];
     private _activeHandler: LimbDragHandler | null = null;
     private _camera: Camera | null = null;
@@ -48,14 +52,17 @@ export class ClimbController extends Component {
     private _falling: boolean = false;
     private _hasInteracted: boolean = false;
     private _initialStates: Map<Node, { pos: Vec3; angle: number }> = new Map();
-    private _frameCount: number = 0;
     private _stamina: number = GameConfig.MAX_STAMINA;
-    private _prevLoggedStamina: number = GameConfig.MAX_STAMINA;
     private _staminaRing: StaminaRing | null = null;
     private _headNode: Node | null = null;
     private _initialized: boolean = false;
+    private _frameCount: number = 0;
+    private _prevLoggedStamina: number = GameConfig.MAX_STAMINA;
+    private _startTime: number = 0;
 
     start(): void {
+        applyEnginePatch();
+
         const names = ['LeftHand', 'RightHand', 'LeftFoot', 'RightFoot'];
         for (const name of names) {
             const child = this.node.getChildByName(name);
@@ -73,6 +80,20 @@ export class ClimbController extends Component {
             this._camera = cameraNode?.getComponent(Camera) ?? null;
             this._canvasTransform = canvas.getComponent(UITransform);
             this._climberTransform = this.node.getComponent(UITransform);
+
+            // 运行时查找 GameUI 组件（避免循环依赖，不使用 @property）
+            // 场景结构中 GameOverPanel 和 VictoryPanel 都挂载了 GameUI，
+            // 只有 VictoryPanel 的子节点包含 TimeLabel
+            if (!this.gameUI) {
+                for (const child of canvas.children) {
+                    const ui = child.getComponent('GameUI');
+                    if (ui && child.getChildByName('TimeLabel')) {
+                        this.gameUI = ui;
+                        console.log('[ClimbController] found GameUI on node:', child.name || '(unnamed)');
+                        break;
+                    }
+                }
+            }
 
             if (!this._camera) {
                 console.warn('[ClimbController] Camera not found — falling back to manual conversion');
@@ -101,13 +122,17 @@ export class ClimbController extends Component {
             this._staminaRing = this.staminaRingNode.getComponent(StaminaRing);
         }
 
-        Fulcrum.onVictorySnap = (handler: LimbDragHandler) => {
-            const name = handler.node.name;
-            if ((name === 'LeftHand' || name === 'RightHand') && !this._gameWon) {
+        Fulcrum.onVictorySnap = (_handler: LimbDragHandler) => {
+            if (this._gameWon) return;
+            const leftHand = this._handlers.find(h => h.node.name === 'LeftHand');
+            const rightHand = this._handlers.find(h => h.node.name === 'RightHand');
+            if (leftHand?.isSnappedToVictory && rightHand?.isSnappedToVictory) {
+                console.log('[victory] Both hands on victory fulcrums!');
                 this._onVictory();
             }
         };
 
+        this._startTime = Date.now();
         this._initialized = true;
     }
 
@@ -130,43 +155,37 @@ export class ClimbController extends Component {
         if (this._falling) {
             const trackedNode = this.torsoNode || this.node;
             const worldY = trackedNode.worldPosition.y;
-            this._frameCount++;
-            if (this._frameCount % 60 === 0) {
-                console.log(`[fall-detect] falling frame=${this._frameCount} worldY=${worldY.toFixed(0)} threshold=${this.fallThresholdY}`);
-            }
             if (worldY < this.fallThresholdY) {
-                console.log(`[fall-detect] TRIGGERED! worldY=${worldY.toFixed(0)} < ${this.fallThresholdY}`);
                 this._onFallOut();
             }
             return;
         }
 
         // ---- Stamina ----
-        const anyDragging = this._handlers.some(h => h.isDragging);
-        if (anyDragging) {
+        if (this._activeHandler) {
             this._stamina -= GameConfig.STAMINA_DRAIN_RATE * dt;
+            this._frameCount++;
+            if (this._frameCount % 60 === 0) {
+                const s = Math.round(this._stamina);
+                if (s !== this._prevLoggedStamina) {
+                    console.log(`[ClimbController] stamina: ${s}`);
+                    this._prevLoggedStamina = s;
+                }
+            }
             if (this._stamina <= 0) {
                 this._stamina = 0;
+                console.log('[ClimbController] stamina depleted — falling!');
                 Fulcrum.resetAll();
                 for (const h of this._handlers) {
                     h.forceDynamic();
                 }
-                if (this._activeHandler) {
-                    this._activeHandler = null;
-                }
+                this._activeHandler = null;
                 this._onFallOut();
                 return;
             }
         } else {
             this._stamina = Math.min(GameConfig.MAX_STAMINA,
                 this._stamina + GameConfig.STAMINA_RECOVERY_RATE * dt);
-        }
-
-        // Log on integer change
-        const intStamina = Math.floor(this._stamina);
-        if (intStamina !== this._prevLoggedStamina) {
-            this._prevLoggedStamina = intStamina;
-            console.log(`[stamina] ${intStamina}`);
         }
 
         this._staminaRing?.setProgress(this._stamina / GameConfig.MAX_STAMINA);
@@ -192,7 +211,7 @@ export class ClimbController extends Component {
 
         // ---- Both hands free → start falling (only after first interaction) ----
         if (this._initialized && this._hasInteracted && this._checkBothHandsFree()) {
-            console.log('[fall-detect] Both hands free — falling');
+            console.log('[ClimbController] both hands free — falling!');
             this._falling = true;
             Fulcrum.resetAll();
             for (const h of this._handlers) {
@@ -206,13 +225,8 @@ export class ClimbController extends Component {
         const trackedNode = this.torsoNode || this.node;
         const worldY = trackedNode.worldPosition.y;
 
-        this._frameCount++;
-        if (this._frameCount % 60 === 0) {
-            console.log(`[fall-detect] frame=${this._frameCount} trackedNode=${trackedNode.name} worldY=${worldY.toFixed(0)} threshold=${this.fallThresholdY}`);
-        }
-
         if (worldY < this.fallThresholdY) {
-            console.log(`[fall-detect] TRIGGERED! worldY=${worldY.toFixed(0)} < ${this.fallThresholdY}`);
+            console.log(`[ClimbController] fell below threshold (y=${worldY.toFixed(1)})`);
             this._onFallOut();
         }
     }
@@ -247,13 +261,10 @@ export class ClimbController extends Component {
 
     private _onFallOut(): void {
         if (this._gameOver) return;
+        console.log('[ClimbController] GAME OVER');
         this._gameOver = true;
-        console.log(`[fall-detect] _onFallOut called, gameOverPanel=${this.gameOverPanel ? 'exists' : 'NULL'}`);
         if (this.gameOverPanel) {
             this.gameOverPanel.active = true;
-            console.log(`[fall-detect] panel active set to true`);
-        } else {
-            console.warn('[fall-detect] gameOverPanel 未配置！请在编辑器中将 GameOverPanel 节点拖入 ClimbController 的 gameOverPanel 属性');
         }
         // End any active drag
         if (this._activeHandler) {
@@ -264,20 +275,39 @@ export class ClimbController extends Component {
 
     private _onVictory(): void {
         if (this._gameWon) return;
+        console.log('[ClimbController] VICTORY!');
         this._gameWon = true;
-        console.log('[victory] _onVictory called');
 
+        // 计算通关耗时
+        const elapsed = (Date.now() - this._startTime) / 1000;
+
+        // 查找当前关卡配置并评定星级
+        const levelConfig = LevelConfig.LEVELS.find(l => l.id === this.currentLevelId);
+        let stars = 1;
+        if (levelConfig) {
+            if (elapsed <= levelConfig.star3Time) {
+                stars = 3;
+            } else if (elapsed <= levelConfig.star2Time) {
+                stars = 2;
+            }
+        }
+
+        // 持久化
         setLastCompletedLevel(this.currentLevelId);
+        setLevelStars(this.currentLevelId, stars);
+        setLevelBestTime(this.currentLevelId, elapsed);
 
         if (this._activeHandler) {
             this._activeHandler.endDrag();
             this._activeHandler = null;
         }
 
-        if (this.victoryPanel) {
+        // 通过 GameUI 显示胜利弹窗（包含耗时和星级）
+        if (this.gameUI) {
+            this.gameUI.showVictory(elapsed, stars);
+        } else if (this.victoryPanel) {
+            // 兜底：没有 GameUI 引用时直接显示面板
             this.victoryPanel.active = true;
-        } else {
-            console.warn('[victory] victoryPanel 未配置！请在编辑器中将 VictoryPanel 节点拖入 ClimbController 的 victoryPanel 属性');
         }
     }
 
@@ -289,6 +319,7 @@ export class ClimbController extends Component {
         this._stamina = GameConfig.MAX_STAMINA;
         this._prevLoggedStamina = GameConfig.MAX_STAMINA;
         this._staminaRing?.setProgress(1);
+        this._startTime = Date.now();
 
         for (const [node, state] of this._initialStates) {
             node.setPosition(state.pos);
@@ -388,55 +419,30 @@ export class ClimbController extends Component {
     private beginDrag(localPos: Vec3, rawUI: Vec3): void {
         if (this._gameOver || this._gameWon || this._falling || this._activeHandler) return;
 
-        const ws = screen.windowSize;
-        const ds = view.getDesignResolutionSize();
-
-        // Log conversion details
-        if (this._camera) {
-            const screenPos = new Vec3(rawUI.x, rawUI.y, 1);
-            const worldPos = new Vec3();
-            this._camera.screenToWorld(screenPos, worldPos);
-            const climberWorld = this.node.worldPosition;
-            console.log(
-                `[touch] rawUI=(${rawUI.x.toFixed(0)},${rawUI.y.toFixed(0)}) ` +
-                `world=(${worldPos.x.toFixed(0)},${worldPos.y.toFixed(0)},${worldPos.z.toFixed(0)}) ` +
-                `climberWorld=(${climberWorld.x.toFixed(0)},${climberWorld.y.toFixed(0)},${climberWorld.z.toFixed(0)}) ` +
-                `local=(${localPos.x.toFixed(0)},${localPos.y.toFixed(0)}) ` +
-                `windowSize=(${ws.width},${ws.height}) ` +
-                `designSize=(${ds.width},${ds.height})`
-            );
-        } else {
-            console.log(
-                `[touch] rawUI=(${rawUI.x.toFixed(0)},${rawUI.y.toFixed(0)}) ` +
-                `local=(${localPos.x.toFixed(0)},${localPos.y.toFixed(0)}) ` +
-                `radius=${this.touchRadius} ` +
-                `windowSize=(${ws.width},${ws.height}) ` +
-                `designSize=(${ds.width},${ds.height})`
-            );
-        }
+        console.log(`[ClimbController] beginDrag at local=(${localPos.x.toFixed(0)},${localPos.y.toFixed(0)}) rawUI=(${rawUI.x.toFixed(0)},${rawUI.y.toFixed(0)})`);
 
         let nearest: LimbDragHandler | null = null;
         let nearestDist = this.touchRadius;
         for (const h of this._handlers) {
             if (h.isDragging) continue;
             const dist = Vec3.distance(h.node.position, localPos);
-            console.log(`  ${h.node.name} pos=(${h.node.position.x.toFixed(0)},${h.node.position.y.toFixed(0)}) dist=${dist.toFixed(0)}`);
+            console.log(`[ClimbController]   ${h.node.name} dist=${dist.toFixed(1)}`);
             if (dist < nearestDist) {
                 nearestDist = dist;
                 nearest = h;
             }
         }
         if (nearest) {
+            console.log(`[ClimbController] -> start drag on ${nearest.node.name}`);
             this._hasInteracted = true;
             this._activeHandler = nearest;
             nearest.startDrag(localPos);
-        } else {
-            console.log(`  -> no limb within ${this.touchRadius}px`);
         }
     }
 
     private endDrag(): void {
         if (this._activeHandler) {
+            console.log(`[ClimbController] endDrag on ${this._activeHandler.node.name}`);
             this._activeHandler.endDrag();
             this._activeHandler = null;
         }
